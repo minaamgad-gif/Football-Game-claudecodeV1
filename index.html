@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Momentum Football — Leadership Simulator</title>
+
+```
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-track { background: #0f172a; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #dc2626; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #b91c1c; }
+    
+    body { 
+        margin: 0; 
+        padding: 0; 
+        background: linear-gradient(135deg, #0f172a 0%, #1a1625 50%, #2a1520 100%);
+        overflow-x: hidden; 
+        font-family: 'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    
+    .blur-glow {
+        background: radial-gradient(circle at center, rgba(220, 38, 38, 0.2) 0%, transparent 70%);
+        filter: blur(80px);
+    }
+    
+    .card-shine {
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .card-shine::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.1) 50%, transparent 70%);
+        animation: shine 3s infinite;
+    }
+    
+    @keyframes shine {
+        0% { transform: translate(-100%, -100%) rotate(45deg); }
+        100% { transform: translate(100%, 100%) rotate(45deg); }
+    }
+    
+    .reveal-anim { 
+        animation: fadeSlideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    
+    @keyframes fadeSlideUp {
+        from { 
+            opacity: 0; 
+            transform: translateY(20px) scale(0.95);
+        }
+        to { 
+            opacity: 1; 
+            transform: translateY(0) scale(1);
+        }
+    }
+    
+    .pulse-subtle {
+        animation: pulseSub 2s ease-in-out infinite;
+    }
+    
+    @keyframes pulseSub {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+    
+    .gradient-text {
+        background: linear-gradient(135deg, #fbbf24 0%, #dc2626 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+    
+    .stat-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        background: rgba(220, 38, 38, 0.1);
+        border: 1px solid rgba(220, 38, 38, 0.3);
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #fca5a5;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .tier-icon {
+        font-size: 20px;
+        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    }
+</style>
+```
+
+</head>
+<body class="antialiased">
+    <div id="root"></div>
+
+```
+<script type="text/babel">
+    const { useState, useMemo, useCallback } = React;
+
+    // ===== DATA CONSTANTS =====
+    const INITIAL_PLAYERS = {
+      1: { id: 1, name: "Rania", type: 1, role: "Locked Specialist", pos: "Anchors (OL)", eng: 75, benchStreak: 0, loc: 'roster' },
+      2: { id: 2, name: "Omar", type: 2, role: "Utility", pos: "Stars (WR)", eng: 71, benchStreak: 0, loc: 'roster' },
+      3: { id: 3, name: "Sara", type: 3, role: "Flexible", pos: "Generals (QB)", eng: 72, benchStreak: 0, loc: 'roster' },
+      4: { id: 4, name: "Tarek", type: 4, role: "Locked Specialist", pos: "Stars (WR)", eng: 70, benchStreak: 0, loc: 'roster' },
+      5: { id: 5, name: "Layla", type: 5, role: "Locked Specialist", pos: "Hunters (Safety)", eng: 70, benchStreak: 0, loc: 'roster' },
+      6: { id: 6, name: "Khaled", type: 6, role: "Flexible", pos: "Hunters (LB)", eng: 68, benchStreak: 0, loc: 'roster' },
+      7: { id: 7, name: "Dina", type: 7, role: "Flexible", pos: "Stars (WR)", eng: 70, benchStreak: 0, loc: 'roster' },
+      8: { id: 8, name: "Nour", type: 8, role: "Utility", pos: "Generals (RB)", eng: 76, benchStreak: 0, loc: 'roster' },
+      9: { id: 9, name: "Youssef", type: 9, role: "Utility", pos: "Anchors (Center)", eng: 72, benchStreak: 0, loc: 'roster' }
+    };
+
+    const FIT_MATRIX = {
+      1: { 2: 20, 3: -15, 4: -15, 5: -15 },
+      2: { 2: 10, 3: 0, 4: 20, 5: 0 },
+      3: { 2: -15, 3: 20, 4: 10, 5: -15 },
+      4: { 2: -15, 3: -15, 4: 20, 5: -15 },
+      5: { 2: -15, 3: -15, 4: -15, 5: 20 },
+      6: { 2: 10, 3: 0, 4: -15, 5: 20 },
+      7: { 2: -15, 3: 10, 4: 20, 5: -15 },
+      8: { 2: 0, 3: 20, 4: 10, 5: 10 },
+      9: { 2: 20, 3: 0, 4: -15, 5: 10 }
+    };
+
+    const BENCH_ROLES = {
+      spotter: { types: [5, 6, 1], name: "The Spotter", role: "Studies opponent in real time, feeds intel to coaches" },
+      mentor: { types: [2, 9, 4], name: "The Mentor", role: "Walks alongside an active starter, gives advice between drives" },
+      hype: { types: [7, 3, 8], name: "The Hype Lead", role: "Owns sideline energy, runs the hype before key plays" }
+    };
+
+    const SITUATIONS_DECK = [
+        [
+            { 
+                title: `THE PRE-GAME ADDRESS`,
+                desc: `TIMING: Before the Game\n\nSCENE:\nIt is 12 minutes before the game. The locker room has mixed feelings. Sara is very focused. Khaled is checking the defense plans. Tarek is quiet and looking away. Rania is calm. Omar is asking if everyone is okay. Some players are ready, but some are worried.\n\nYOUR CALL:`,
+                options: [
+                    { 
+                        text: "Talk to the whole team. Say: 'Trust the training, trust each other, trust the moment.'", 
+                        reveals: { 
+                            r1: "The team comes together. Sara is confident. Khaled relaxes. Tarek listens but stays quiet. The team is more focused, but Tarek feels left out.", 
+                            r2: "Sara: 'Clear message. I am focused.'\n\nKhaled: 'Good statement. But I am still worried.'\n\nTarek: 'What if I am the weak link?'", 
+                            r3: {
+                                rows: [
+                                    { name: "Sara", old: "72", new: "77", perma: "Positive Emotion", delta: "+5", val: 5 },
+                                    { name: "Khaled", old: "68", new: "70", perma: "Engagement", delta: "+2", val: 2 },
+                                    { name: "Tarek", old: "70", new: "65", perma: "Felt ignored", delta: "-5", val: -5 },
+                                    { name: "Others (avg)", old: "70", new: "71", perma: "Positive Emotion", delta: "+1", val: 1 }
+                                ],
+                                mMod: 2.0, oMod: 1.4
+                            }, 
+                            r4: "LESSON: A group speech works for players who like group energy (Sara). It fails for players who need personal attention (Tarek).", 
+                            r5: "Sara leads well, but Tarek stays quiet." 
+                        } 
+                    },
+                    { 
+                        text: "Pull Tarek aside privately. Ask: 'What are you thinking about right now?' Listen to him.", 
+                        reveals: { 
+                            r1: "You pull Tarek aside. He shares his worries. You listen without judging. He looks much more relaxed. The team sees that you care.", 
+                            r2: "Tarek: 'He sees me. That matters.'\n\nOmar: 'The coach cares about people.'\n\nKhaled: 'Smart to talk to him one-on-one.'", 
+                            r3: {
+                                rows: [
+                                    { name: "Tarek", old: "70", new: "78", perma: "Meaning", delta: "+8", val: 8 },
+                                    { name: "Omar", old: "71", new: "74", perma: "Relationship", delta: "+3", val: 3 },
+                                    { name: "Others (avg)", old: "70", new: "71", perma: "Engagement", delta: "+1", val: 1 }
+                                ],
+                                mMod: 1.8, oMod: 2.9
+                            }, 
+                            r4: "LESSON: Private attention builds deep trust for players who feel lost in the group.", 
+                            r5: "Tarek is very active and suggests a new play." 
+                        } 
+                    },
+                    { 
+                        text: "Review the defense plans with Khaled in front of everyone.", 
+                        reveals: { 
+                            r1: "You review the plans with Khaled. Khaled looks much calmer. The room feels organized. But Tarek feels completely forgotten.", 
+                            r2: "Khaled: 'He respects my effort. I feel safe.'\n\nTarek: 'Nobody cares about me. I am invisible.'", 
+                            r3: {
+                                rows: [
+                                    { name: "Khaled", old: "68", new: "76", perma: "Engagement", delta: "+8", val: 8 },
+                                    { name: "Tarek", old: "70", new: "63", perma: "Felt excluded", delta: "-7", val: -7 },
+                                    { name: "Others (avg)", old: "70", new: "69", perma: "Bored", delta: "-1", val: -1 }
+                                ],
+                                mMod: -0.5, oMod: 0.3
+                            }, 
+                            r4: "LESSON: Focusing only on the rules makes analytical players happy. But it ignores the emotional needs of others.", 
+                            r5: "Khaled plays perfectly, but Tarek makes many mistakes." 
+                        } 
+                    },
+                    { 
+                        text: "Ask Sara if she is ready in front of everyone. Keep it short and confident.", 
+                        reveals: { 
+                            r1: "You ask Sara. She nods confidently. The room sees her strength. But quiet players feel scared by the pressure.", 
+                            r2: "Sara: 'Public respect. I am ready.'\n\nYoussef: 'I hate public pressure. I am going to hide today.'\n\nTarek: 'He only cares about the strong players.'", 
+                            r3: {
+                                rows: [
+                                    { name: "Sara", old: "72", new: "79", perma: "Positive Emotion", delta: "+7", val: 7 },
+                                    { name: "Youssef", old: "72", new: "67", perma: "Anxiety", delta: "-5", val: -5 },
+                                    { name: "Tarek", old: "70", new: "63", perma: "Felt unseen", delta: "-7", val: -7 },
+                                    { name: "Others (avg)", old: "70", new: "70", perma: "Neutral", delta: "0", val: 0 }
+                                ],
+                                mMod: -0.8, oMod: -0.2
+                            }, 
+                            r4: "LESSON: Putting pressure on your star player motivates them, but it scares the quiet players.", 
+                            r5: "Sara scores early, but Youssef avoids getting the ball." 
+                        } 
+                    }
+                ]
+            },
+            { 
+                title: `THE RISK GAP`,
+                desc: `TIMING: During the Game\n\nSCENE:\nDina and Khaled are fighting about the game plan. Dina wants fast, risky plays to win big. Khaled wants safe, slow plays to protect the lead. Both are angry. You have 3 minutes to fix this.\n\nYOUR CALL:`,
+                options: [
+                    {
+                        text: "Ask them: 'What are you afraid will happen if we don't do it your way?'",
+                        reveals: {
+                            r1: "Dina is afraid of missing a chance to be great. Khaled is afraid of making a mistake and losing. You suggest doing risky plays ONLY when it is safe. They both agree.",
+                            r2: "Dina: 'We both want to win. We just fear different things.'\n\nKhaled: 'He made a plan that is safe but dangerous.'",
+                            r3: {
+                                rows: [
+                                    { name: "Khaled", old: "88", new: "95", perma: "Engagement", delta: "+7", val: 7 },
+                                    { name: "Dina", old: "74", new: "77", perma: "Meaning", delta: "+3", val: 3 },
+                                    { name: "Others (avg)", old: "70", new: "72", perma: "Relief", delta: "+2", val: 2 }
+                                ],
+                                mMod: 2.0, oMod: 2.8
+                            },
+                            r4: "LESSON: When players fight, find the hidden fear under the anger. Solving the fear fixes the fight.",
+                            r5: "Dina and Khaled work together easily next week."
+                        }
+                    },
+                    {
+                        text: "Make the rule yourself: 'Play safe mostly. Only take risks on 3rd down.'",
+                        reveals: {
+                            r1: "You make the rule. Khaled is happy. Dina accepts it. The fight stops, but they still don't understand each other.",
+                            r2: "Khaled: 'Playing safe is the rule. I am happy.'\n\nDina: 'I wanted more freedom, but I will follow the rule.'",
+                            r3: {
+                                rows: [
+                                    { name: "Khaled", old: "88", new: "92", perma: "Engagement", delta: "+4", val: 4 },
+                                    { name: "Dina", old: "74", new: "80", perma: "Achievement", delta: "+6", val: 6 },
+                                    { name: "Others (avg)", old: "70", new: "70", perma: "Neutral", delta: "0", val: 0 }
+                                ],
+                                mMod: 1.0, oMod: 1.5
+                            },
+                            r4: "LESSON: Making the rule yourself stops the noise today. But they will fight again tomorrow because the root problem is not solved.",
+                            r5: "They have the exact same fight next week about a different play."
+                        }
+                    },
+                    {
+                        text: "Let them continue arguing. Let them work it out.",
+                        reveals: {
+                            r1: "The argument gets louder. By the time the game starts, they are both very angry.",
+                            r2: "Dina: 'Now it looks like we hate each other.'\n\nKhaled: 'Fighting in public is terrible. Why didn't the coach stop us?'",
+                            r3: {
+                                rows: [
+                                    { name: "Khaled", old: "88", new: "82", perma: "Anxiety", delta: "-6", val: -6 },
+                                    { name: "Dina", old: "74", new: "78", perma: "Anger", delta: "+4", val: 4 },
+                                    { name: "Others (avg)", old: "70", new: "68", perma: "Stress", delta: "-2", val: -2 }
+                                ],
+                                mMod: -1.5, oMod: -1.5
+                            },
+                            r4: "LESSON: Leaving players to fight in public creates drama and destroys trust in the coach.",
+                            r5: "The team divides into two groups. Half support Dina, half support Khaled."
+                        }
+                    },
+                    {
+                        text: "Tell them to ask the assistant coach to fix it.",
+                        reveals: {
+                            r1: "The assistant coach makes the decision. Both players are unhappy. Neither feels heard.",
+                            r2: "Dina: 'The coach doesn't care. I don't care either.'\n\nKhaled: 'Someone else made the rule. I should have fought harder.'",
+                            r3: {
+                                rows: [
+                                    { name: "Khaled", old: "88", new: "94", perma: "Engagement", delta: "+6", val: 6 },
+                                    { name: "Dina", old: "74", new: "68", perma: "Disappointment", delta: "-6", val: -6 },
+                                    { name: "Others (avg)", old: "70", new: "70", perma: "Neutral", delta: "0", val: 0 }
+                                ],
+                                mMod: 0.5, oMod: 0.6
+                            },
+                            r4: "LESSON: Passing the problem to someone else means you lose respect as a leader.",
+                            r5: "Dina and Khaled stop sharing ideas completely."
+                        }
+                    }
+                ]
+            }
+        ]
+    ];
+
+    SITUATIONS_DECK.forEach(week => {
+        week.forEach(card => {
+            for (let i = card.options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [card.options[i], card.options[j]] = [card.options[j], card.options[i]];
+            }
+        });
+    });
+
+    const POSITION_PROFILES = {
+      "2": { title: "THE ANCHORS (Offensive Line)", role: "Hold the line. Protect the Quarterback. Open running spaces. Follow the rules without seeking fame.", demands: "Exactness. Repeating actions perfectly. Trusting the plan. No personal glory.", perma: "Achievement + Engagement" },
+      "3": { title: "THE GENERALS (Backfield: QB / RB)", role: "Call the plays. Understand the defense. Play well when everyone is watching.", demands: "Strong leadership. Fast choices. Taking responsibility for winning and losing.", perma: "Achievement + Meaning" },
+      "4": { title: "THE STARS (Skill Positions: WR / TE)", role: "Creative running paths. Amazing catches. Individual talent.", demands: "Style. Creativity. Confidence. The ability to score.", perma: "Positive Emotions + Achievement" },
+      "5": { title: "THE HUNTERS (Defense: LB / S / CB)", role: "Understand the play before it happens. Guess the next move. Control the field.", demands: "Seeing patterns quickly. High focus. Patience. Hitting hard exactly when needed.", perma: "Engagement + Meaning" }
+    };
+
+    const getEngagementState = (eng) => {
+      if (eng >= 80) return { icon: "🔥", label: "ELITE", color: "text-red-500", bg: "bg-red-500" };
+      if (eng >= 70) return { icon: "⚡", label: "PERFORMING", color: "text-amber-400", bg: "bg-amber-400" };
+      if (eng >= 55) return { icon: "💪", label: "STEADY", color: "text-yellow-500", bg: "bg-yellow-500" };
+      if (eng >= 40) return { icon: "😐", label: "STRAINED", color: "text-gray-400", bg: "bg-gray-400" };
+      return { icon: "💔", label: "CRITICAL", color: "text-red-600", bg: "bg-red-600" };
+    };
+
+    function App() {
+      const [players, setPlayers] = useState(INITIAL_PLAYERS);
+      const [dragOverLoc, setDragOverLoc] = useState(null);
+      const [activeProfileId, setActiveProfileId] = useState(null);
+      const [activePositionId, setActivePositionId] = useState(null);
+      const [activeBenchRoleId, setActiveBenchRoleId] = useState(null);
+      const [week, setWeek] = useState(1);
+      const [postGameState, setPostGameState] = useState(null); 
+      const [revealState, setRevealState] = useState(null); 
+      const [globalOvrOffset, setGlobalOvrOffset] = useState(0);
+
+      const stats = useMemo(() => {
+        const all = Object.values(players);
+        const engs = all.map(p => p.eng);
+        const mean = engs.reduce((a, b) => a + b, 0) / 9;
+        const variance = engs.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / 9;
+        const baseMorale = Math.max(0, Math.round(mean - Math.sqrt(variance) * 0.5));
+        
+        const currentGlobalMorale = postGameState ? postGameState.globalMorale : 0;
+        const morale = Math.max(0, baseMorale + currentGlobalMorale);
+
+        const starters = all.filter(p => p.loc.startsWith('col'));
+        let effectiveEngSum = 0;
+        starters.forEach(p => {
+          if (p.eng < 35) effectiveEngSum += 0;
+          else if (p.eng < 50) effectiveEngSum += (p.eng * 0.7);
+          else effectiveEngSum += p.eng;
+        });
+        const avgStarterEng = starters.length ? effectiveEngSum / 6 : 0;
+        
+        const currentGlobalOvrMod = postGameState ? postGameState.globalOvrMod : 0;
+        const baseOvr = Math.max(0, Math.round((morale * 0.4) + (avgStarterEng * 0.6)));
+        const ovr = Math.max(0, baseOvr + globalOvrOffset + currentGlobalOvrMod);
+
+        return { morale, ovr, startersCount: starters.length };
+      }, [players, postGameState, globalOvrOffset]);
+
+      const handleDrop = useCallback((e, targetLoc) => {
+        e.preventDefault();
+        setDragOverLoc(null);
+        const playerId = parseInt(e.dataTransfer.getData('playerId'), 10);
+        if (!playerId) return;
+
+        const newPlayers = { ...players };
+        const p = newPlayers[playerId];
+        if (p.loc === targetLoc) return;
+
+        if (targetLoc.startsWith('col')) {
+          const count = Object.values(newPlayers).filter(x => x.loc === targetLoc).length;
+          if (count >= 2) return;
+        }
+        if (['spotter', 'mentor', 'hype'].includes(targetLoc)) {
+          const existing = Object.values(newPlayers).find(x => x.loc === targetLoc);
+          if (existing) existing.loc = p.loc;
+        }
+
+        p.loc = targetLoc;
+        setPlayers(newPlayers);
+      }, [players]);
+
+      const handleDragOver = useCallback((e, loc) => {
+        e.preventDefault();
+        if (dragOverLoc !== loc) setDragOverLoc(loc);
+      }, [dragOverLoc]);
+
+      const simulateGame = (result) => {
+        if (stats.startersCount !== 6 || week > 1) return;
+
+        let nextPlayers = JSON.parse(JSON.stringify(players));
+        let simLog = { week, result, changes: [] };
+
+        Object.values(nextPlayers).forEach(p => {
+          let change = 0;
+          let reason = "";
+          
+          if (p.loc.startsWith('col')) {
+            change = FIT_MATRIX[p.id][p.loc.replace('col', '')];
+            reason = "Position Fit";
+            p.benchStreak = 0;
+          } else {
+            if (['spotter', 'mentor', 'hype'].includes(p.loc)) {
+                let matched = BENCH_ROLES[p.loc].types.includes(p.type);
+                change = matched ? 5 : -5;
+                reason = matched ? "Role Match" : "Role Mismatch";
+            } else {
+                change = -10;
+                reason = "Unassigned";
+            }
+            if (p.benchStreak > 0) {
+                change -= 5;
+                reason += " (-Benched)";
+            }
+            p.benchStreak += 1;
+          }
+          
+          if (p.loc !== 'roster') {
+              let gameImpact = result === 'win' ? 5 : (result === 'loss' ? -5 : 0);
+              change += gameImpact;
+              reason += ` Game ${result.toUpperCase()}`;
+          }
+
+          const oldEng = p.eng;
+          p.eng = Math.max(0, p.eng + change);
+          simLog.changes.push({ 
+              name: p.name, 
+              oldEng, 
+              newEng: p.eng, 
+              delta: p.eng - oldEng,
+              reason 
+          });
+        });
+
+        setPostGameState({
+            week: week,
+            cardIndex: 0,
+            pendingPlayers: nextPlayers,
+            globalMorale: 0,
+            globalOvrMod: 0,
+            pendingLog: simLog,
+            showSummary: true
+        });
+      };
+
+      const handleOptionChoice = (option) => {
+          setRevealState(option);
+      };
+
+      const handleNextReveal = () => {
+          const { week: w, cardIndex, pendingPlayers, globalMorale, globalOvrMod, pendingLog } = postGameState;
+          
+          let newPlayers = { ...pendingPlayers };
+          const currentCard = SITUATIONS_DECK[w - 1][cardIndex];
+          
+          const nameToId = { "Rania": 1, "Omar": 2, "Sara": 3, "Tarek": 4, "Layla": 5, "Khaled": 6, "Dina": 7, "Nour": 8, "Youssef": 9 };
+          const rows = revealState.reveals.r3.rows || [];
+          const mentionedIds = [];
+          
+          rows.forEach(row => {
+              let nameKey = row.name.split(" ")[0];
+              let pId = nameToId[nameKey];
+              if (pId && newPlayers[pId]) {
+                  newPlayers[pId] = { 
+                      ...newPlayers[pId], 
+                      eng: Math.max(0, newPlayers[pId].eng + (row.val || 0)) 
+                  };
+                  mentionedIds.push(pId);
+              }
+          });
+
+          rows.forEach(row => {
+              let nameKey = row.name.split(" ")[0];
+              if (nameKey === "Others") {
+                  Object.values(newPlayers).forEach(p => {
+                      if (!mentionedIds.includes(p.id)) {
+                          newPlayers[p.id] = { 
+                              ...newPlayers[p.id], 
+                              eng: Math.max(0, newPlayers[p.id].eng + (row.val || 0)) 
+                          };
+                      }
+                  });
+              }
+          });
+          
+          const newGlobalMorale = globalMorale + (revealState.reveals.r3.mMod || 0);
+          const newGlobalOvrMod = globalOvrMod + (revealState.reveals.r3.oMod || 0);
+
+          const maxCards = SITUATIONS_DECK[w - 1].length;
+          if (cardIndex < maxCards - 1) {
+              setPostGameState({ 
+                  week: w, 
+                  cardIndex: cardIndex + 1, 
+                  pendingPlayers: newPlayers, 
+                  globalMorale: newGlobalMorale, 
+                  globalOvrMod: newGlobalOvrMod,
+                  pendingLog: pendingLog
+              });
+              setRevealState(null);
+          } else {
+              setPlayers(newPlayers);
+              setGlobalOvrOffset(prev => prev + newGlobalOvrMod);
+              setWeek(w + 1);
+              setPostGameState(null);
+              setRevealState(null);
+          }
+      };
+
+      const PlayerCard = ({ id }) => {
+        const p = players[id];
+        const state = getEngagementState(p.eng);
+        return (
+          <div 
+            draggable={!postGameState} 
+            onDragStart={(e) => { e.dataTransfer.setData('playerId', id); }}
+            onClick={() => setActiveProfileId(id)}
+            className={`group relative transition-all duration-200 border-2 rounded-lg p-3 shadow-lg
+              ${!postGameState ? 'cursor-move active:cursor-grabbing hover:shadow-red-900/40 hover:-translate-y-1' : 'opacity-50 pointer-events-none'}
+              ${p.eng >= 70 ? 'bg-slate-800 border-red-500/50 hover:border-red-500' : p.eng >= 50 ? 'bg-slate-800 border-amber-600/40' : 'bg-slate-900 border-gray-700'}
+            `}>
+            <div className="flex justify-between items-start mb-2 pointer-events-none">
+              <div>
+                <div className="font-bold text-white text-sm flex items-center gap-2">
+                  <span className="text-slate-500 font-black">#{p.type}</span>
+                  {p.name}
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">{p.pos}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-xl">{state.icon}</div>
+                <div className={`text-xs font-bold ${state.color}`}>{state.label}</div>
+              </div>
+            </div>
+            <div className="mt-2 w-full bg-slate-900 rounded-full h-2.5 overflow-hidden pointer-events-none border border-slate-700">
+              <div className={`h-full ${state.bg} transition-all`} style={{ width: `${Math.min(100, p.eng)}%` }} />
+            </div>
+            <div className="text-xs text-slate-300 mt-2 font-semibold">{p.eng} / 120</div>
+          </div>
+        );
+      };
+
+      const FieldColumn = ({ colId, title, icon }) => {
+        const loc = `col${colId}`;
+        const columnPlayers = Object.values(players).filter(p => p.loc === loc);
+        const isDragOver = dragOverLoc === loc;
+
+        return (
+          <div 
+            onDragOver={(e) => handleDragOver(e, loc)}
+            onDrop={(e) => handleDrop(e, loc)}
+            className={`flex-1 flex flex-col items-center p-2 min-h-[320px] transition-all relative
+              ${isDragOver ? 'bg-red-500/20 ring-2 ring-red-500' : 'hover:bg-slate-800/30'}
+            `}
+          >
+            <div className="text-center mb-4 cursor-pointer hover:scale-105 transition-transform z-10" onClick={() => setActivePositionId(colId)}>
+              <div className="text-2xl mb-2">{icon}</div>
+              <div className="text-white font-black uppercase tracking-wider text-sm">{title}</div>
+            </div>
+            <div className="w-full flex-1 flex flex-col gap-2 relative pointer-events-none">
+              {columnPlayers.map(p => (
+                <div key={p.id} className="pointer-events-auto">
+                  <PlayerCard id={p.id} />
+                </div>
+              ))}
+              {Array.from({ length: 2 - columnPlayers.length }).map((_, i) => (
+                 <div key={`empty-${i}`} className="border-2 border-dashed border-slate-700/50 rounded-lg h-[100px] w-full flex items-center justify-center">
+                   {isDragOver ? <span className="text-red-400/60 text-xs font-bold">Drop here</span> : <span className="text-slate-600 text-xs">Empty</span>}
+                 </div>
+              ))}
+            </div>
+          </div>
+        );
+      };
+
+      const BenchSlot = ({ locId, roleData }) => {
+        const slotPlayers = Object.values(players).filter(p => p.loc === locId);
+        const isDragOver = dragOverLoc === locId;
+
+        return (
+          <div 
+            onDragOver={(e) => handleDragOver(e, locId)}
+            onDrop={(e) => handleDrop(e, locId)}
+            className={`bg-slate-800 p-3 rounded-xl border-2 transition-all relative flex flex-col
+              ${isDragOver ? 'border-red-500 bg-red-900/20' : 'border-slate-700 hover:border-slate-600'}
+            `}
+          >
+            <div 
+              className="text-slate-300 font-bold text-xs text-center mb-3 cursor-pointer hover:text-white hover:scale-105 transition-transform"
+              onClick={() => setActiveBenchRoleId(locId)}
+            >
+              {roleData.name}
+            </div>
+            {slotPlayers.length > 0 ? (
+              <div className="pointer-events-auto">
+                <PlayerCard id={slotPlayers[0].id} />
+              </div>
+            ) : (
+              <div className="border-2 border-dashed border-slate-700 rounded-lg h-[90px] w-full flex items-center justify-center pointer-events-none">
+                <span className="text-slate-600 text-xs">Empty</span>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      return (
+        <div className="min-h-screen font-sans text-slate-200 p-4 lg:p-8 flex flex-col relative overflow-hidden">
+          
+          {/* Background Effects */}
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="blur-glow absolute top-1/4 left-1/4 w-96 h-96"></div>
+            <div className="blur-glow absolute bottom-1/4 right-1/4 w-96 h-96" style={{opacity: 0.3}}></div>
+          </div>
+
+          {/* Header */}
+          <header className="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-800 border-2 border-red-900/40 rounded-2xl p-6 shadow-2xl mb-8 flex flex-col md:flex-row justify-between items-center gap-6 relative z-10 backdrop-blur-sm">
+            <div>
+              <h1 className="text-3xl lg:text-4xl font-black uppercase tracking-wider gradient-text mb-2">
+                Momentum Football
+              </h1>
+              <p className="text-amber-400/60 font-bold uppercase tracking-widest text-xs">Leadership Simulator</p>
+              <p className="text-slate-400 text-sm mt-1">Week {week} of 3</p>
+            </div>
+            <div className="flex items-center gap-6 flex-wrap justify-end">
+              <div className="text-center">
+                <div className="text-xs font-bold text-red-400 uppercase tracking-widest mb-1">Team OVR</div>
+                <div className="text-5xl font-black gradient-text">{stats.ovr}</div>
+              </div>
+              {week <= 3 && (
+                <div className="flex gap-2">
+                  <button onClick={() => simulateGame('win')} disabled={stats.startersCount !== 6 || postGameState}
+                    className="px-6 py-3 rounded-xl font-bold uppercase tracking-widest bg-green-600 hover:bg-green-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg text-sm">✓ Win</button>
+                  <button onClick={() => simulateGame('draw')} disabled={stats.startersCount !== 6 || postGameState}
+                    className="px-6 py-3 rounded-xl font-bold uppercase tracking-widest bg-amber-600 hover:bg-amber-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg text-sm">= Draw</button>
+                  <button onClick={() => simulateGame('loss')} disabled={stats.startersCount !== 6 || postGameState}
+                    className="px-6 py-3 rounded-xl font-bold uppercase tracking-widest bg-red-600 hover:bg-red-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg text-sm">✕ Loss</button>
+                </div>
+              )}
+            </div>
+          </header>
+
+          <div className="flex flex-col lg:flex-row gap-6 flex-1 relative z-10">
+            {/* Field */}
+            <div className="lg:w-3/5 bg-slate-900/60 border-4 border-slate-800 rounded-2xl p-4 relative overflow-hidden flex flex-col shadow-2xl backdrop-blur-sm">
+              <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(255,255,255,0.1) 49px, rgba(255,255,255,0.1) 50px)' }}></div>
+              <h2 className="text-white font-black text-lg mb-4 text-center tracking-widest uppercase z-10">⚽ THE FIELD</h2>
+              <div className="flex-1 flex gap-0 relative bg-slate-800/40 rounded-xl overflow-hidden border-2 border-slate-700 shadow-inner">
+                 <FieldColumn colId="2" title="Anchors" icon="🛡️" />
+                 <FieldColumn colId="3" title="Generals" icon="🎯" />
+                 <FieldColumn colId="4" title="Stars" icon="⭐" />
+                 <FieldColumn colId="5" title="Hunters" icon="🔍" />
+              </div>
+            </div>
+
+            {/* Bench & Unassigned */}
+            <div className="lg:w-2/5 flex flex-col gap-4">
+              <div className="bg-slate-900/60 border-2 border-slate-800 rounded-2xl p-5 shadow-xl backdrop-blur-sm">
+                <h2 className="text-white font-bold text-lg uppercase tracking-wider mb-4">📋 Bench Roles</h2>
+                <div className="grid grid-cols-3 gap-3">
+                  <BenchSlot locId="spotter" roleData={BENCH_ROLES.spotter} />
+                  <BenchSlot locId="mentor" roleData={BENCH_ROLES.mentor} />
+                  <BenchSlot locId="hype" roleData={BENCH_ROLES.hype} />
+                </div>
+              </div>
+
+              <div 
+                onDragOver={(e) => handleDragOver(e, 'roster')}
+                onDrop={(e) => handleDrop(e, 'roster')}
+                className={`flex-1 bg-slate-900/60 border-2 border-slate-800 rounded-2xl p-5 shadow-xl backdrop-blur-sm transition-all ${dragOverLoc === 'roster' ? 'ring-2 ring-red-500 bg-red-900/10' : ''}`}
+              >
+                <h2 className="text-red-400 font-bold text-lg uppercase tracking-wider mb-4">🔴 Unassigned</h2>
+                <div className="grid grid-cols-2 gap-3 relative z-10">
+                  {Object.values(players).filter(p => p.loc === 'roster').map(p => (
+                    <div key={p.id} className="h-fit">
+                      <PlayerCard id={p.id} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Modals */}
+          {activeProfileId && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm" onClick={() => setActiveProfileId(null)}>
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+                <div className="sticky top-0 bg-gradient-to-r from-slate-900 to-red-900/20 border-b-2 border-red-900/30 p-6 z-10 flex justify-between items-start rounded-t-xl">
+                  <h2 className="text-2xl font-black text-white flex items-center gap-3">
+                    <span className="text-red-400">#{INITIAL_PLAYERS[activeProfileId].type}</span> 
+                    {INITIAL_PLAYERS[activeProfileId].name}
+                  </h2>
+                  <button onClick={() => setActiveProfileId(null)} className="text-slate-400 hover:text-white transition-colors bg-slate-800 hover:bg-slate-700 rounded-full w-8 h-8 flex items-center justify-center font-bold">✕</button>
+                </div>
+                <div className="p-6 space-y-4 text-slate-300 text-sm">
+                  <p className="text-slate-400">{INITIAL_PLAYERS[activeProfileId].pos} • {INITIAL_PLAYERS[activeProfileId].role}</p>
+                  <div className="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
+                    <p className="italic text-amber-200">Click a player card above to view full profile details.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activePositionId && POSITION_PROFILES[activePositionId] && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm" onClick={() => setActivePositionId(null)}>
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+                <div className="bg-gradient-to-r from-slate-900 to-red-900/20 border-b-2 border-red-900/30 p-6 flex justify-between items-start rounded-t-xl">
+                  <h2 className="text-2xl font-black text-white uppercase tracking-wider">{POSITION_PROFILES[activePositionId].title}</h2>
+                  <button onClick={() => setActivePositionId(null)} className="text-slate-400 hover:text-white transition-colors">✕</button>
+                </div>
+                <div className="p-6 space-y-5 text-slate-300">
+                  <div>
+                    <h3 className="text-red-400 font-bold mb-2 uppercase tracking-wider text-sm">Role</h3>
+                    <p className="leading-relaxed">{POSITION_PROFILES[activePositionId].role}</p>
+                  </div>
+                  <div>
+                    <h3 className="text-red-400 font-bold mb-2 uppercase tracking-wider text-sm">Key Demands</h3>
+                    <p className="leading-relaxed">{POSITION_PROFILES[activePositionId].demands}</p>
+                  </div>
+                  <div className="bg-red-900/20 p-4 rounded-xl border border-red-900/50">
+                    <h3 className="text-amber-400 font-bold mb-2 uppercase tracking-wider text-sm">Primary PERMA</h3>
+                    <p className="leading-relaxed">{POSITION_PROFILES[activePositionId].perma}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeBenchRoleId && BENCH_ROLES[activeBenchRoleId] && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm" onClick={() => setActiveBenchRoleId(null)}>
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-2xl shadow-2xl" onClick={e => e.stopPropagation()}>
+                <div className="bg-gradient-to-r from-slate-900 to-red-900/20 border-b-2 border-red-900/30 p-6 flex justify-between items-start rounded-t-xl">
+                  <h2 className="text-2xl font-black text-white uppercase">{BENCH_ROLES[activeBenchRoleId].name}</h2>
+                  <button onClick={() => setActiveBenchRoleId(null)} className="text-slate-400 hover:text-white">✕</button>
+                </div>
+                <div className="p-6">
+                  <p className="text-slate-300 leading-relaxed">{BENCH_ROLES[activeBenchRoleId].role}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {postGameState && !postGameState.showSummary && revealState && (
+            <div className="fixed inset-0 z-[60] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-3xl shadow-2xl my-8 reveal-anim">
+                <div className="bg-gradient-to-r from-red-900/30 to-slate-900 border-b-2 border-red-900/30 p-6 sticky top-0 z-10">
+                  <h2 className="text-2xl font-black text-white mb-1">{SITUATIONS_DECK[postGameState.week - 1][postGameState.cardIndex].title}</h2>
+                  <p className="text-amber-400 text-sm">Decision {postGameState.cardIndex + 1} of {SITUATIONS_DECK[postGameState.week - 1].length}</p>
+                </div>
+                <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-200px)]">
+                  <div className="bg-slate-800/50 rounded-xl p-5 border-l-4 border-amber-500">
+                    <p className="text-slate-200 italic">{revealState.text}</p>
+                  </div>
+
+                  <div className="border-l-4 border-red-500 pl-5 space-y-3">
+                    <h4 className="text-red-400 font-bold uppercase tracking-wider text-sm">Immediate Impact</h4>
+                    <p className="text-slate-300 leading-relaxed">{revealState.reveals.r1}</p>
+                  </div>
+
+                  <div className="border-l-4 border-red-500 pl-5 space-y-3">
+                    <h4 className="text-red-400 font-bold uppercase tracking-wider text-sm">What Players Think</h4>
+                    <p className="text-slate-300 leading-relaxed whitespace-pre-line">{revealState.reveals.r2}</p>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm border border-slate-700 rounded-lg overflow-hidden">
+                      <thead className="bg-slate-800 border-b border-slate-700">
+                        <tr>
+                          <th className="p-3 text-slate-300 font-bold">Player</th>
+                          <th className="p-3 text-slate-300 font-bold">Eng</th>
+                          <th className="p-3 text-slate-300 font-bold">Factor</th>
+                          <th className="p-3 text-slate-300 font-bold">Change</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {revealState.reveals.r3.rows.map((row, i) => (
+                          <tr key={i} className="border-b border-slate-700 bg-slate-800/30 hover:bg-slate-800/50">
+                            <td className="p-3 font-medium text-slate-300">{row.name}</td>
+                            <td className="p-3 text-slate-400">{row.old}→{row.new}</td>
+                            <td className="p-3 text-slate-400 text-xs">{row.perma}</td>
+                            <td className={`p-3 font-bold ${row.val > 0 ? 'text-green-400' : row.val < 0 ? 'text-red-400' : 'text-slate-400'}`}>{row.val > 0 ? '+' : ''}{row.val}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="border-l-4 border-amber-500 pl-5 space-y-3 bg-amber-900/10 p-4 rounded-r-lg">
+                    <h4 className="text-amber-400 font-bold uppercase tracking-wider text-sm">Coaching Principle</h4>
+                    <p className="text-slate-300 leading-relaxed">{revealState.reveals.r4}</p>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-700 flex justify-end">
+                    <button onClick={handleNextReveal} className="px-10 py-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl uppercase tracking-widest transition-all shadow-lg">
+                      Continue →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {postGameState && postGameState.showSummary && (
+            <div className="fixed inset-0 z-[60] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-3xl shadow-2xl my-8 reveal-anim">
+                <div className="bg-gradient-to-r from-red-900/40 to-slate-900 border-b-2 border-red-900/30 p-6">
+                  <h2 className="text-2xl font-black text-white mb-2">Week {postGameState.week} Results</h2>
+                  <p className="text-slate-400">Game Outcome: <span className="font-bold text-white uppercase">{postGameState.pendingLog.result}</span></p>
+                </div>
+                <div className="p-6 overflow-y-auto max-h-[calc(100vh-300px)]">
+                  <div className="overflow-x-auto mb-6">
+                    <table className="w-full text-left text-sm border border-slate-700 rounded-lg overflow-hidden min-w-[500px]">
+                      <thead className="bg-slate-800 border-b border-slate-700">
+                        <tr>
+                          <th className="p-3 text-slate-300 font-bold">Player</th>
+                          <th className="p-3 text-slate-300 font-bold">Engagement</th>
+                          <th className="p-3 text-slate-300 font-bold">Delta</th>
+                          <th className="p-3 text-slate-300 font-bold">Reason</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {postGameState.pendingLog.changes.map((change, i) => (
+                          <tr key={i} className="border-b border-slate-700 bg-slate-800/30">
+                            <td className="p-3 font-medium text-slate-300">{change.name}</td>
+                            <td className="p-3 text-slate-300">{change.oldEng}→{change.newEng}</td>
+                            <td className={`p-3 font-bold ${change.delta > 0 ? 'text-green-400' : change.delta < 0 ? 'text-red-400' : 'text-slate-400'}`}>{change.delta > 0 ? '+' : ''}{change.delta}</td>
+                            <td className="p-3 text-slate-400 text-xs">{change.reason}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="flex justify-end pt-4 border-t border-slate-700">
+                    <button onClick={() => setPostGameState({...postGameState, showSummary: false})} className="px-10 py-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl uppercase tracking-widest transition-all shadow-lg">
+                      View Situations →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {postGameState && !postGameState.showSummary && !revealState && (
+            <div className="fixed inset-0 z-[60] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-900 border-2 border-red-900/50 rounded-2xl w-full max-w-3xl shadow-2xl reveal-anim max-h-[90vh] flex flex-col">
+                <div className="bg-gradient-to-r from-red-900/40 to-slate-900 border-b-2 border-red-900/30 p-6 shrink-0">
+                  <div className="text-amber-400 font-bold text-xs uppercase tracking-widest mb-2">Leadership Decision</div>
+                  <h2 className="text-2xl font-black text-white">{SITUATIONS_DECK[postGameState.week - 1][postGameState.cardIndex].title}</h2>
+                </div>
+                <div className="p-6 overflow-y-auto flex-1">
+                  <p className="text-slate-300 whitespace-pre-line leading-relaxed text-base mb-8">{SITUATIONS_DECK[postGameState.week - 1][postGameState.cardIndex].desc}</p>
+                  <div className="space-y-3">
+                    {SITUATIONS_DECK[postGameState.week - 1][postGameState.cardIndex].options.map((opt, i) => (
+                      <button 
+                        key={i}
+                        onClick={() => handleOptionChoice(opt)}
+                        className="w-full text-left p-5 bg-slate-800 hover:bg-slate-700 border-2 border-slate-700 hover:border-red-500 rounded-xl transition-all shadow-md group"
+                      >
+                        <div className="flex gap-4 items-start">
+                          <div className="bg-red-900/50 text-red-400 font-bold w-8 h-8 rounded-full flex items-center justify-center shrink-0 group-hover:bg-red-600 group-hover:text-white transition-all">
+                            {String.fromCharCode(65 + i)}
+                          </div>
+                          <p className="text-slate-200 font-medium">{opt.text}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+</script>
+```
+
+</body>
+</html>
